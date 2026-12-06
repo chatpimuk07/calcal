@@ -9,6 +9,7 @@ import {
   ChevronRight,
   Pencil,
   Plus,
+  Star,
   Target,
   Trash2,
   Utensils,
@@ -22,8 +23,11 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { DashboardSkeleton } from "@/components/ui/skeleton";
+import { useToast } from "@/components/ui/toast";
 import { CalorieRing } from "./calorie-ring";
 import { MacroBars } from "./macro-bars";
+import { StreakBanner, type StreakInfo } from "./streak-banner";
 import { EditLogModal, type DashboardFoodLog } from "./edit-log-modal";
 
 interface UserGoalSummary {
@@ -66,6 +70,7 @@ export function DashboardClient() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { locale, t } = useLocale();
+  const { showToast } = useToast();
 
   const dateParam = searchParams.get("date");
   const selectedDate =
@@ -76,6 +81,10 @@ export function DashboardClient() {
   const [goal, setGoal] = useState<UserGoalSummary | null>(null);
   const [hasGoal, setHasGoal] = useState(true);
   const [logs, setLogs] = useState<DashboardFoodLog[]>([]);
+  const [streak, setStreak] = useState<StreakInfo | null>(null);
+  const [favoriteByName, setFavoriteByName] = useState<Record<string, string>>(
+    {}
+  );
   const [loadedKey, setLoadedKey] = useState<string | null>(null);
   const [fetchError, setFetchError] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -87,12 +96,15 @@ export function DashboardClient() {
 
   useEffect(() => {
     let active = true;
+    const today = getLocalDateString();
 
     async function fetchDashboard() {
       try {
-        const [goalRes, logsRes] = await Promise.all([
+        const [goalRes, logsRes, streakRes, favRes] = await Promise.all([
           fetch("/api/goal"),
           fetch(`/api/logs?date=${selectedDate}`),
+          fetch(`/api/streak?today=${today}`),
+          fetch("/api/favorites"),
         ]);
 
         if (!active) return;
@@ -116,6 +128,20 @@ export function DashboardClient() {
           setLogs([]);
           setFetchError(true);
         }
+
+        if (streakRes.ok) {
+          const streakData: StreakInfo = await streakRes.json();
+          setStreak(streakData);
+        }
+
+        if (favRes.ok) {
+          const favData = await favRes.json();
+          const map: Record<string, string> = {};
+          for (const fav of favData.favorites ?? []) {
+            map[String(fav.foodName).trim().toLowerCase()] = fav.id;
+          }
+          setFavoriteByName(map);
+        }
       } catch {
         if (active) {
           setLogs([]);
@@ -137,10 +163,89 @@ export function DashboardClient() {
     router.replace(`/?date=${nextDate}`);
   }
 
-  async function handleDelete(id: string) {
-    const confirmed = window.confirm(t.dashboard.confirmDelete);
-    if (!confirmed) return;
+  async function handleToggleFavorite(item: DashboardFoodLog) {
+    const key = item.foodName.trim().toLowerCase();
+    const existingFavId = favoriteByName[key];
 
+    if (existingFavId) {
+      setFavoriteByName((prev) => {
+        const next = { ...prev };
+        delete next[key];
+        return next;
+      });
+      const res = await fetch(`/api/favorites/${existingFavId}`, {
+        method: "DELETE",
+      }).catch(() => null);
+      if (res?.ok) {
+        showToast({ message: t.favorites.removedFromFavorites });
+      }
+      return;
+    }
+
+    try {
+      const res = await fetch("/api/favorites", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          foodName: item.foodName,
+          servingDescription: item.servingDescription,
+          calories: item.calories,
+          proteinG: item.proteinG,
+          carbsG: item.carbsG,
+          fatG: item.fatG,
+          defaultMealType: item.mealType,
+        }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data.favorite?.id) {
+          setFavoriteByName((prev) => ({ ...prev, [key]: data.favorite.id }));
+        }
+        showToast({
+          message: t.favorites.addedToFavorites,
+          variant: "success",
+        });
+      }
+    } catch {
+      // Ignore transient error
+    }
+  }
+
+  async function handleRestoreDeleted(item: DashboardFoodLog) {
+    try {
+      const res = await fetch("/api/logs", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          loggedDate: item.loggedDate,
+          mealType: item.mealType,
+          source: item.source,
+          items: [
+            {
+              foodName: item.foodName,
+              servingDescription: item.servingDescription,
+              calories: item.calories,
+              proteinG: item.proteinG,
+              carbsG: item.carbsG,
+              fatG: item.fatG,
+            },
+          ],
+        }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        const restored = data.logs?.[0];
+        if (restored) {
+          setLogs((current) => [...current, restored]);
+          showToast({ message: t.toast.restored, variant: "success" });
+        }
+      }
+    } catch {
+      setRetryCount((c) => c + 1);
+    }
+  }
+
+  async function handleDelete(id: string) {
     setActionError(null);
     const removedIndex = logs.findIndex((item) => item.id === id);
     const removedItem = removedIndex >= 0 ? logs[removedIndex] : null;
@@ -150,6 +255,16 @@ export function DashboardClient() {
       const res = await fetch(`/api/logs/${id}`, { method: "DELETE" });
       if (!res.ok) {
         throw new Error("Delete failed");
+      }
+      if (removedItem) {
+        showToast({
+          message: `${t.toast.deleted}: ${removedItem.foodName}`,
+          actionLabel: t.toast.undo,
+          onAction: () => {
+            void handleRestoreDeleted(removedItem);
+          },
+          durationMs: 5000,
+        });
       }
     } catch {
       if (removedItem) {
@@ -169,6 +284,7 @@ export function DashboardClient() {
       current.map((item) => (item.id === updated.id ? updated : item))
     );
     setEditingLog(null);
+    showToast({ message: t.toast.updated, variant: "success" });
   }
 
   const totals = useMemo(() => {
@@ -243,6 +359,23 @@ export function DashboardClient() {
         </Button>
       </div>
 
+      {/* Streak & Celebration Badges */}
+      {!loading && streak && (
+        <StreakBanner
+          streak={streak}
+          proteinHit={
+            totals.calories > 0 &&
+            activeGoal.targetProteinG > 0 &&
+            totals.proteinG >= activeGoal.targetProteinG
+          }
+          calorieOnTrack={
+            totals.calories > 0 &&
+            totals.calories >= activeGoal.targetCalories * 0.8 &&
+            totals.calories <= activeGoal.targetCalories * 1.05
+          }
+        />
+      )}
+
       {/* Prompt to set Goal if new user */}
       {!loading && !hasGoal && (
         <Card className="flex items-center justify-between gap-3 border-emerald-500/30 bg-emerald-500/5">
@@ -258,51 +391,51 @@ export function DashboardClient() {
         </Card>
       )}
 
-      {/* Calorie Ring & Macro Bars */}
-      <Card className="flex flex-col gap-5">
-        <CalorieRing
-          consumed={totals.calories}
-          target={activeGoal.targetCalories}
-        />
-        <MacroBars
-          protein={totals.proteinG}
-          targetProtein={activeGoal.targetProteinG}
-          carbs={totals.carbsG}
-          targetCarbs={activeGoal.targetCarbsG}
-          fat={totals.fatG}
-          targetFat={activeGoal.targetFatG}
-        />
-      </Card>
-
-      {/* Meals Section Header */}
-      <div className="flex items-center justify-between pt-1">
-        <h2 className="text-base font-semibold tracking-tight">
-          {t.dashboard.meals}
-        </h2>
-        <Link href={`/log?date=${selectedDate}`}>
-          <Button size="sm">
-            <Plus className="h-4 w-4" />
-            {t.dashboard.addFood}
-          </Button>
-        </Link>
-      </div>
-
-      {/* Action Error */}
-      {actionError && (
-        <p
-          role="alert"
-          className="rounded-xl bg-rose-500/10 px-4 py-3 text-xs text-rose-600 dark:text-rose-400"
-        >
-          {actionError}
-        </p>
-      )}
-
-      {/* Meal List */}
       {loading ? (
-        <Card className="py-10 text-center text-sm text-muted-foreground">
-          {t.common.loading}
-        </Card>
-      ) : fetchError ? (
+        <DashboardSkeleton />
+      ) : (
+        <>
+          {/* Calorie Ring & Macro Bars */}
+          <Card className="flex flex-col gap-5">
+            <CalorieRing
+              consumed={totals.calories}
+              target={activeGoal.targetCalories}
+            />
+            <MacroBars
+              protein={totals.proteinG}
+              targetProtein={activeGoal.targetProteinG}
+              carbs={totals.carbsG}
+              targetCarbs={activeGoal.targetCarbsG}
+              fat={totals.fatG}
+              targetFat={activeGoal.targetFatG}
+            />
+          </Card>
+
+          {/* Meals Section Header */}
+          <div className="flex items-center justify-between pt-1">
+            <h2 className="text-base font-semibold tracking-tight">
+              {t.dashboard.meals}
+            </h2>
+            <Link href={`/log?date=${selectedDate}`}>
+              <Button size="sm">
+                <Plus className="h-4 w-4" />
+                {t.dashboard.addFood}
+              </Button>
+            </Link>
+          </div>
+
+          {/* Action Error */}
+          {actionError && (
+            <p
+              role="alert"
+              className="rounded-xl bg-rose-500/10 px-4 py-3 text-xs text-rose-600 dark:text-rose-400"
+            >
+              {actionError}
+            </p>
+          )}
+
+          {/* Meal List */}
+          {fetchError ? (
         <Card className="flex flex-col items-center gap-3 py-10 text-center">
           <p role="alert" className="text-sm text-rose-600 dark:text-rose-400">
             {t.common.loadError}
@@ -375,7 +508,30 @@ export function DashboardClient() {
                       </p>
                     </div>
 
-                    <div className="flex shrink-0 items-center gap-1">
+                    <div className="flex shrink-0 items-center gap-0.5">
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        aria-label={
+                          favoriteByName[item.foodName.trim().toLowerCase()]
+                            ? t.favorites.unstarMeal
+                            : t.favorites.starMeal
+                        }
+                        onClick={() => handleToggleFavorite(item)}
+                        className={`h-8 w-8 ${
+                          favoriteByName[item.foodName.trim().toLowerCase()]
+                            ? "text-amber-500 hover:text-amber-600"
+                            : "text-muted-foreground hover:text-amber-500"
+                        }`}
+                      >
+                        <Star
+                          className={`h-3.5 w-3.5 ${
+                            favoriteByName[item.foodName.trim().toLowerCase()]
+                              ? "fill-amber-500"
+                              : ""
+                          }`}
+                        />
+                      </Button>
                       <Button
                         variant="ghost"
                         size="icon"
@@ -401,6 +557,8 @@ export function DashboardClient() {
             </Card>
           ))}
         </div>
+      )}
+        </>
       )}
 
       {editingLog && (

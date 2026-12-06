@@ -182,5 +182,50 @@
     "signUpLink": "Sign up",
     "signInLink": "Sign in",
     "genericError": "Something went wrong. Please try again."
+  },
+  "streak": {
+    "dayStreak": "day streak",
+    "daysStreak": "days streak",
+    "best": "Best",
+    "startToday": "Log a meal to start your streak!",
+    "proteinHit": "Protein Goal Hit",
+    "calorieOnTrack": "On Target",
+    "weekWarrior": "7-Day Streak"
+  },
+  "favorites": {
+    "quickRelog": "Quick Re-log (1 Click)",
+    "favoritesTab": "Favorites",
+    "recentTab": "Recent",
+    "noFavorites": "Star any meal on your Dashboard to save it here.",
+    "noRecent": "Your recently logged meals will appear here.",
+    "addedToFavorites": "Saved to Favorites",
+    "removedFromFavorites": "Removed from Favorites",
+    "quickLogged": "Logged to your meal!",
+    "starMeal": "Save to favorites",
+    "unstarMeal": "Remove from favorites"
+  },
+  "toast": {
+    "deleted": "Meal deleted",
+    "undo": "Undo",
+    "restored": "Meal restored",
+    "updated": "Meal updated"
+  },
+  "weight": {
+    "title": "Weight Tracker",
+    "subtitle": "Log your weight and track progress alongside your nutrition.",
+    "weightKg": "Weight (kg)",
+    "notePlaceholder": "Optional note (e.g. morning weigh-in)",
+    "logWeight": "Log Weight",
+    "saving": "Saving...",
+    "saved": "Weight logged!",
+    "saveError": "Could not save weight. Please check your input.",
+    "latest": "Current",
+    "change": "Change",
+    "range30d": "30 Days",
+    "range90d": "90 Days",
+    "rangeAll": "All",
+    "noData": "Log your first weigh-in above to start tracking your weight trend.",
+    "recentEntries": "Recent Weigh-ins",
+    "deleted": "Weight entry deleted"
   }
 }

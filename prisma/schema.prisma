@@ -50,10 +50,12 @@ model User {
   createdAt             DateTime  @default(now())
   updatedAt             DateTime  @updatedAt
 
-  sessions Session[]
-  accounts Account[]
-  goal     UserGoal?
-  foodLogs FoodLog[]
+  sessions      Session[]
+  accounts      Account[]
+  goal          UserGoal?
+  foodLogs      FoodLog[]
+  favoriteMeals FavoriteMeal[]
+  weightLogs    WeightLog[]
 
   @@map("user")
 }
@@ -145,4 +147,36 @@ model FoodLog {
 
   @@index([userId, loggedDate])
   @@map("food_log")
+}
+
+model FavoriteMeal {
+  id                 String   @id @default(cuid())
+  userId             String
+  user               User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  foodName           String
+  servingDescription String?
+  calories           Int
+  proteinG           Float
+  carbsG             Float
+  fatG               Float
+  defaultMealType    MealType @default(LUNCH)
+  createdAt          DateTime @default(now())
+
+  @@index([userId])
+  @@map("favorite_meal")
+}
+
+model WeightLog {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  loggedDate String
+  weightKg   Float
+  note       String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([userId, loggedDate])
+  @@index([userId, loggedDate])
+  @@map("weight_log")
 }

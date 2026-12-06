@@ -24,6 +24,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { AnalyticsSkeleton } from "@/components/ui/skeleton";
 
 type RangeOption = "7d" | "14d" | "30d";
 
@@ -134,9 +135,7 @@ export function AnalyticsClient() {
       </div>
 
       {loading && !data ? (
-        <Card className="py-12 text-center text-sm text-muted-foreground">
-          {t.common.loading}
-        </Card>
+        <AnalyticsSkeleton />
       ) : fetchError ? (
         <Card className="flex flex-col items-center gap-3 py-12 text-center">
           <p role="alert" className="text-sm text-rose-600 dark:text-rose-400">

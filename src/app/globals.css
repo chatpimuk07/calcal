@@ -4,25 +4,27 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  --background: #fafafa;
-  --foreground: #09090b;
+  --background: #f5f7f9;
+  --foreground: #0f172a;
   --surface: #ffffff;
-  --surface-muted: #f4f4f5;
-  --border: #e4e4e7;
-  --muted-foreground: #71717a;
+  --surface-muted: #f1f5f9;
+  --border: rgba(15, 23, 42, 0.08);
+  --muted-foreground: #64748b;
   --accent: #10b981;
   --accent-foreground: #ffffff;
+  --card-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 24px -12px rgba(15, 23, 42, 0.08);
 }
 
 .dark {
-  --background: #09090b;
-  --foreground: #fafafa;
-  --surface: #18181b;
-  --surface-muted: #27272a;
-  --border: #27272a;
-  --muted-foreground: #a1a1aa;
+  --background: #08090c;
+  --foreground: #f8fafc;
+  --surface: #111318;
+  --surface-muted: #1a1d24;
+  --border: rgba(255, 255, 255, 0.08);
+  --muted-foreground: #94a3b8;
   --accent: #10b981;
   --accent-foreground: #052e16;
+  --card-shadow: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 12px 32px -16px rgba(0, 0, 0, 0.7);
 }
 
 @theme inline {
@@ -48,6 +50,36 @@ html.dark {
 
 body {
   background-color: var(--background);
+  background-image: radial-gradient(
+    ellipse 80% 45% at 50% -10%,
+    rgba(16, 185, 129, 0.09),
+    transparent 70%
+  );
+  background-attachment: fixed;
   color: var(--foreground);
   font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+.dark body {
+  background-image: radial-gradient(
+    ellipse 80% 45% at 50% -10%,
+    rgba(16, 185, 129, 0.12),
+    transparent 70%
+  );
+}
+
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-in {
+  animation: fadeInUp 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
 }

@@ -11,20 +11,22 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 const variantStyles: Record<ButtonVariant, string> = {
   primary:
-    "bg-emerald-500 text-white hover:bg-emerald-600 active:bg-emerald-700 shadow-xs",
+    "bg-gradient-to-b from-emerald-500 to-emerald-600 text-white shadow-sm shadow-emerald-500/20 hover:from-emerald-500 hover:to-emerald-500 active:scale-[0.98]",
   secondary:
-    "bg-surface-muted text-foreground hover:bg-zinc-200 dark:hover:bg-zinc-700",
+    "bg-surface-muted text-foreground hover:bg-slate-200/80 dark:hover:bg-slate-700/60 active:scale-[0.98]",
   outline:
-    "border border-border bg-transparent text-foreground hover:bg-surface-muted",
-  ghost: "bg-transparent text-foreground hover:bg-surface-muted",
-  danger: "bg-rose-500 text-white hover:bg-rose-600 active:bg-rose-700",
+    "border border-border bg-surface/70 text-foreground hover:bg-surface-muted active:scale-[0.98]",
+  ghost:
+    "bg-transparent text-foreground hover:bg-surface-muted active:scale-[0.97]",
+  danger:
+    "bg-gradient-to-b from-rose-500 to-rose-600 text-white shadow-sm shadow-rose-500/20 hover:from-rose-500 hover:to-rose-500 active:scale-[0.98]",
 };
 
 const sizeStyles: Record<ButtonSize, string> = {
-  sm: "h-8 px-3 text-xs rounded-lg",
-  md: "h-10 px-4 text-sm rounded-xl",
-  lg: "h-12 px-5 text-base rounded-xl",
-  icon: "h-10 w-10 rounded-xl",
+  sm: "h-8 px-3 text-xs rounded-xl",
+  md: "h-10 px-4 text-sm rounded-2xl",
+  lg: "h-11 px-5 text-sm rounded-2xl",
+  icon: "h-10 w-10 rounded-2xl",
 };
 
 export function Button({
@@ -38,7 +40,7 @@ export function Button({
     <button
       type={type}
       className={cn(
-        "inline-flex items-center justify-center gap-2 font-medium transition-colors cursor-pointer disabled:pointer-events-none disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500",
+        "inline-flex items-center justify-center gap-2 font-medium transition-all duration-150 cursor-pointer disabled:pointer-events-none disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500",
         variantStyles[variant],
         sizeStyles[size],
         className

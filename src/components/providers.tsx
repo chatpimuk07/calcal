@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { ThemeProvider } from "next-themes";
 import { LocaleProvider, type Locale } from "@/i18n/LocaleProvider";
+import { ToastProvider } from "@/components/ui/toast";
 
 export function Providers({
   initialLocale = "en",
@@ -18,7 +19,9 @@ export function Providers({
       enableSystem
       disableTransitionOnChange
     >
-      <LocaleProvider initialLocale={initialLocale}>{children}</LocaleProvider>
+      <LocaleProvider initialLocale={initialLocale}>
+        <ToastProvider>{children}</ToastProvider>
+      </LocaleProvider>
     </ThemeProvider>
   );
 }

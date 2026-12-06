@@ -11,8 +11,9 @@ A mobile-first, multi-user **Calorie & Macro Tracker** web app (PWA) powered by 
   - **Text AI:** Describe what you ate in natural language (Thai or English).
   - **Manual:** Enter or fine-tune any nutrition numbers before saving.
 - **Bring Your Own Gemini API Key (BYOK):** Each user enters their own Google Gemini API key in **Settings**. Keys are encrypted at rest with **AES-256-GCM** and never exposed back to the browser.
-- **Daily Dashboard:** Calorie progress ring (remaining vs. over target), macro progress bars, meal grouping (`Breakfast`, `Lunch`, `Dinner`, `Snack`), date switcher, and inline edit/delete.
-- **Nutrition Trends (`/analytics`):** 7 / 14 / 30-day bar charts comparing daily calories against your target and stacked daily macro breakdowns.
+- **Daily Dashboard:** Animated calorie progress ring (remaining vs. over target), macro progress bars, daily streak & celebration badges, skeleton loading, toast notifications with 5-second Undo on delete, favorite meal starring, date switcher, and inline edit.
+- **Quick Re-log (1 Click):** Re-log your Favorite or Recently logged meals in one tap directly from `/log`.
+- **Nutrition Trends & Weight Tracker (`/analytics`):** 7 / 14 / 30-day calorie & stacked macro bar charts, plus a daily Weight Tracker with a 30 / 90-day / All-time trend line chart.
 - **Bilingual UI & Theme:** English & Thai (`en` / `th`) persisted per user in PostgreSQL, plus Light / Dark / System theme support.
 
 ## Tech Stack

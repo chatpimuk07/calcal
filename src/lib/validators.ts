@@ -79,3 +79,19 @@ export const updateFoodLogSchema = z.object({
 
 export type CreateFoodLogsInput = z.infer<typeof createFoodLogsSchema>;
 export type UpdateFoodLogInput = z.infer<typeof updateFoodLogSchema>;
+
+export const createFavoriteMealSchema = z.object({
+  foodName: z.string().trim().min(1, "Food name is required").max(120),
+  servingDescription: z.string().trim().max(120).optional().nullable(),
+  calories: strictNumber(z.number().int().min(0).max(10000)),
+  proteinG: strictNumber(z.number().min(0).max(1000)),
+  carbsG: strictNumber(z.number().min(0).max(1500)),
+  fatG: strictNumber(z.number().min(0).max(500)),
+  defaultMealType: mealTypeEnum.default("LUNCH"),
+});
+
+export const upsertWeightLogSchema = z.object({
+  loggedDate: dateStringSchema,
+  weightKg: strictNumber(z.number().min(20).max(350)),
+  note: z.string().trim().max(200).optional().nullable(),
+});

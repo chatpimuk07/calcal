@@ -25,6 +25,8 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Input, Label } from "@/components/ui/input";
+import { useToast } from "@/components/ui/toast";
+import { QuickRelog, type QuickMealItem } from "./quick-relog";
 
 type Mode = "photo" | "text" | "manual";
 
@@ -72,6 +74,7 @@ export function SmartLogClient() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { locale, t } = useLocale();
+  const { showToast } = useToast();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const initialDateParam = searchParams.get("date");
@@ -345,6 +348,45 @@ export function SmartLogClient() {
     }
   }
 
+  async function handleQuickLog(item: QuickMealItem) {
+    setError(null);
+    const validDate = isValidDateString(loggedDate)
+      ? loggedDate
+      : getLocalDateString();
+
+    const res = await fetch("/api/logs", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        loggedDate: validDate,
+        mealType,
+        source: "MANUAL",
+        items: [
+          {
+            foodName: item.foodName,
+            servingDescription: item.servingDescription,
+            calories: Math.round(item.calories),
+            proteinG: item.proteinG,
+            carbsG: item.carbsG,
+            fatG: item.fatG,
+          },
+        ],
+      }),
+    });
+
+    if (!res.ok) {
+      showToast({ message: t.logging.saveError, variant: "error" });
+      return;
+    }
+
+    showToast({
+      message: `${t.favorites.quickLogged} (${item.foodName})`,
+      variant: "success",
+    });
+    router.push(`/?date=${validDate}`);
+    router.refresh();
+  }
+
   return (
     <div className="flex flex-col gap-4">
       <div>
@@ -387,6 +429,13 @@ export function SmartLogClient() {
           </div>
         </div>
       </Card>
+
+      {/* Quick Re-log (Favorites & Recent) */}
+      <QuickRelog
+        loggedDate={loggedDate}
+        mealType={mealType}
+        onQuickLog={handleQuickLog}
+      />
 
       {/* Input Mode Tabs */}
       <div className="grid grid-cols-3 gap-1.5 rounded-2xl border border-border bg-surface p-1.5">
