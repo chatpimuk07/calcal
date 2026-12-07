@@ -1,8 +1,12 @@
 import { GoogleGenAI } from "@google/genai";
 import { z } from "zod";
 
-// Using current Gemini 4 Hydrogen (replaces deprecated gemini-2.5-flash)
-const GEMINI_MODEL = "gemini-4-hydrogen";
+// Ordered by generous free-tier throughput + speed; falls back automatically on 429/404.
+const GEMINI_MODELS = [
+  "gemini-3.5-flash-lite",
+  "gemini-3.1-flash-lite",
+  "gemini-4-hydrogen",
+] as const;
 
 export const ALLOWED_IMAGE_MIME_TYPES = [
   "image/jpeg",
@@ -138,6 +142,41 @@ function parseAndNormalizeItems(rawText: string | null | undefined): AnalyzedFoo
   }));
 }
 
+function isRetryableModelError(err: unknown): boolean {
+  if (typeof err !== "object" || err === null) return false;
+  const candidate = err as {
+    status?: unknown;
+    statusCode?: unknown;
+    rawResponse?: { status?: unknown };
+  };
+  const status =
+    typeof candidate.status === "number"
+      ? candidate.status
+      : typeof candidate.statusCode === "number"
+        ? candidate.statusCode
+        : typeof candidate.rawResponse?.status === "number"
+          ? candidate.rawResponse.status
+          : undefined;
+  return status === 429 || status === 404 || status === 503;
+}
+
+async function runWithModelFallback<T>(
+  runner: (model: string) => Promise<T>
+): Promise<T> {
+  let lastError: unknown;
+  for (const model of GEMINI_MODELS) {
+    try {
+      return await runner(model);
+    } catch (err) {
+      lastError = err;
+      if (!isRetryableModelError(err)) {
+        throw err;
+      }
+    }
+  }
+  throw lastError;
+}
+
 export async function analyzeFoodText(
   text: string,
   locale: "en" | "th" = "en",
@@ -145,17 +184,19 @@ export async function analyzeFoodText(
 ): Promise<AnalyzedFoodItem[]> {
   const ai = getGeminiClient(userApiKey);
 
-  const interaction = await ai.interactions.create({
-    model: GEMINI_MODEL,
-    store: false,
-    system_instruction: getSystemInstruction(locale),
-    input: `Estimate the nutrition for this meal: ${text}`,
-    response_format: {
-      type: "text",
-      mime_type: "application/json",
-      schema: NUTRITION_JSON_SCHEMA,
-    },
-  });
+  const interaction = await runWithModelFallback((model) =>
+    ai.interactions.create({
+      model,
+      store: false,
+      system_instruction: getSystemInstruction(locale),
+      input: `Estimate the nutrition for this meal: ${text}`,
+      response_format: {
+        type: "text",
+        mime_type: "application/json",
+        schema: NUTRITION_JSON_SCHEMA,
+      },
+    })
+  );
 
   return parseAndNormalizeItems(interaction.output_text);
 }
@@ -174,25 +215,27 @@ export async function analyzeFoodImage(
     ? `Analyze the food in this photo and estimate calories and macros. Additional context from user: ${note.trim()}`
     : "Analyze the food in this photo and estimate calories and macros.";
 
-  const interaction = await ai.interactions.create({
-    model: GEMINI_MODEL,
-    store: false,
-    system_instruction: getSystemInstruction(locale),
-    input: [
-      {
-        type: "user_input",
-        content: [
-          { type: "text", text: promptText },
-          { type: "image", data: base64Data, mime_type: mimeType },
-        ],
+  const interaction = await runWithModelFallback((model) =>
+    ai.interactions.create({
+      model,
+      store: false,
+      system_instruction: getSystemInstruction(locale),
+      input: [
+        {
+          type: "user_input",
+          content: [
+            { type: "text", text: promptText },
+            { type: "image", data: base64Data, mime_type: mimeType },
+          ],
+        },
+      ],
+      response_format: {
+        type: "text",
+        mime_type: "application/json",
+        schema: NUTRITION_JSON_SCHEMA,
       },
-    ],
-    response_format: {
-      type: "text",
-      mime_type: "application/json",
-      schema: NUTRITION_JSON_SCHEMA,
-    },
-  });
+    })
+  );
 
   return parseAndNormalizeItems(interaction.output_text);
 }
