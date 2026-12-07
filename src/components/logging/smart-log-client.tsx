@@ -134,17 +134,59 @@ export function SmartLogClient() {
     }
   }
 
+const MAX_RAW_IMAGE_BYTES = 20 * 1024 * 1024;
+const MAX_UPLOAD_DIMENSION = 1024;
+
+async function compressImageForUpload(file: File): Promise<File> {
+  try {
+    const objectUrl = URL.createObjectURL(file);
+    try {
+      const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+        const el = new Image();
+        el.onload = () => resolve(el);
+        el.onerror = () => reject(new Error("Image decode failed"));
+        el.src = objectUrl;
+      });
+
+      const scale = Math.min(
+        1,
+        MAX_UPLOAD_DIMENSION / Math.max(img.naturalWidth || 1, img.naturalHeight || 1)
+      );
+      const width = Math.max(1, Math.round((img.naturalWidth || 1) * scale));
+      const height = Math.max(1, Math.round((img.naturalHeight || 1) * scale));
+
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return file;
+
+      ctx.drawImage(img, 0, 0, width, height);
+      const blob = await new Promise<Blob | null>((resolve) =>
+        canvas.toBlob(resolve, "image/jpeg", 0.82)
+      );
+      if (!blob) return file;
+
+      return new File([blob], "meal.jpg", { type: "image/jpeg" });
+    } finally {
+      URL.revokeObjectURL(objectUrl);
+    }
+  } catch {
+    return file;
+  }
+}
+
   function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     event.target.value = "";
     if (!file) return;
 
-    if (file.size > MAX_IMAGE_BYTES) {
+    if (file.size > MAX_RAW_IMAGE_BYTES) {
       setError(t.logging.fileTooLarge);
       return;
     }
 
-    if (file.type && !ALLOWED_IMAGE_TYPES.has(file.type)) {
+    if (file.type && !ALLOWED_IMAGE_TYPES.has(file.type.toLowerCase())) {
       setError(t.logging.unsupportedFileType);
       return;
     }
@@ -161,8 +203,14 @@ export function SmartLogClient() {
     setError(null);
 
     try {
+      const uploadFile = await compressImageForUpload(selectedFile);
+      if (uploadFile.size > MAX_IMAGE_BYTES) {
+        setError(t.logging.fileTooLarge);
+        return;
+      }
+
       const formData = new FormData();
-      formData.append("image", selectedFile);
+      formData.append("image", uploadFile);
       formData.append("locale", locale);
       if (photoNote.trim()) {
         formData.append("note", photoNote.trim());

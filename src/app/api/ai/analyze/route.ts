@@ -10,6 +10,8 @@ import {
   type AllowedImageMimeType,
 } from "@/lib/gemini";
 
+export const maxDuration = 60;
+
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024; // 5 MB
 const MAX_NOTE_LENGTH = 500;
 
@@ -57,10 +59,35 @@ function hasValidImageMagicBytes(
 
 function getHttpStatusFromError(err: unknown): number | undefined {
   if (typeof err !== "object" || err === null) return undefined;
-  const candidate = err as { status?: unknown; statusCode?: unknown };
+  const candidate = err as {
+    status?: unknown;
+    statusCode?: unknown;
+    rawResponse?: { status?: unknown };
+  };
   if (typeof candidate.status === "number") return candidate.status;
   if (typeof candidate.statusCode === "number") return candidate.statusCode;
+  if (typeof candidate.rawResponse?.status === "number") {
+    return candidate.rawResponse.status;
+  }
   return undefined;
+}
+
+function getSafeErrorDetail(err: unknown): string | null {
+  if (typeof err !== "object" || err === null) return null;
+  const candidate = err as {
+    message?: unknown;
+    error?: { message?: unknown; code?: unknown };
+  };
+  const raw =
+    typeof candidate.error?.message === "string"
+      ? candidate.error.message
+      : typeof candidate.message === "string"
+        ? candidate.message
+        : null;
+  if (!raw) return null;
+  // Never echo potential secrets or very long stack traces
+  const sanitized = raw.replace(/(AIza|AQ\.)[A-Za-z0-9._-]+/g, "[REDACTED]");
+  return sanitized.slice(0, 180);
 }
 
 function handleAiError(err: unknown) {
@@ -75,11 +102,12 @@ function handleAiError(err: unknown) {
   }
 
   const status = getHttpStatusFromError(err);
+  const detail = getSafeErrorDetail(err);
   // Log only safe fields — never dump raw SDK error objects that may contain headers/keys.
   console.error("[/api/ai/analyze] error:", {
     status,
     name: err instanceof Error ? err.name : "UnknownError",
-    message: err instanceof Error ? err.message : String(err),
+    message: detail ?? String(err),
   });
 
   if (status === 401 || status === 403) {
@@ -87,7 +115,7 @@ function handleAiError(err: unknown) {
       {
         code: "INVALID_API_KEY",
         error:
-          "Your Gemini API key was rejected. Please check or update your key in Settings.",
+          "Your Gemini API key was rejected (401/403). Please check or update your key in Settings.",
       },
       { status: 400 }
     );
@@ -104,7 +132,11 @@ function handleAiError(err: unknown) {
   }
 
   return NextResponse.json(
-    { error: "Failed to analyze food with AI. Please check your API key and try again." },
+    {
+      error: detail
+        ? `AI analysis failed${status ? ` (${status})` : ""}: ${detail}`
+        : "Failed to analyze food with AI. Please check your API key and try again.",
+    },
     { status: 502 }
   );
 }
